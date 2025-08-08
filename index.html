@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formulário de Presença - UFAC</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #ffe6f0;
+        color: #b8860b;
+        display: flex;
+        justify-content: center;
+        padding: 20px;
+    }
+    form {
+        background-color: white;
+        padding: 20px;
+        border-radius: 10px;
+        max-width: 400px;
+        width: 100%;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+        text-align: center;
+    }
+    label {
+        display: block;
+        margin-top: 10px;
+    }
+    input, select, button {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border-radius: 5px;
+        border: 1px solid #ccc;
+    }
+    button {
+        background-color: #ffd700;
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 15px;
+    }
+    button:disabled {
+        background-color: #ccc;
+        cursor: not-allowed;
+    }
+    .erro {
+        color: red;
+        font-size: 0.9em;
+        margin-top: 5px;
+    }
+    .hidden {
+        display: none;
+    }
+</style>
+</head>
+<body>
+
+<form id="presencaForm">
+    <h2>Registro de Presença</h2>
+    <label>Nome:</label>
+    <input type="text" name="nome" required>
+
+    <label>E-mail:</label>
+    <input type="email" name="email" required>
+
+    <label>Tipo:</label>
+    <select name="tipo" id="tipo" required>
+        <option value="">Selecione</option>
+        <option value="Aluno">Aluno</option>
+        <option value="Professor">Professor</option>
+        <option value="Comunidade Externa">Comunidade Externa</option>
+    </select>
+
+    <div id="camposAluno" class="hidden">
+        <label>Matrícula:</label>
+        <input type="text" name="matricula">
+
+        <label>Período:</label>
+        <input type="text" name="periodo">
+    </div>
+
+    <div id="mensagemErro" class="erro"></div>
+
+    <button type="submit" id="btnEnviar" disabled>Registrar Presença</button>
+</form>
+
+<script>
+const blocaoLat = -9.956602;
+const blocaoLng = -67.867103;
+const raioMax = 500; // metros
+let posicaoValida = false;
+
+const tipoSelect = document.getElementById('tipo');
+const camposAluno = document.getElementById('camposAluno');
+const mensagemErro = document.getElementById('mensagemErro');
+const btnEnviar = document.getElementById('btnEnviar');
+
+tipoSelect.addEventListener('change', () => {
+    camposAluno.classList.toggle('hidden', tipoSelect.value !== "Aluno");
+});
+
+function calcularDistancia(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const φ1 = lat1 * Math.PI/180;
+    const φ2 = lat2 * Math.PI/180;
+    const Δφ = (lat2-lat1) * Math.PI/180;
+    const Δλ = (lon2-lon1) * Math.PI/180;
+
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+    return R * c;
+}
+
+function validarHorario() {
+    const agora = new Date();
+    const hora = agora.getHours();
+    return hora >= 18 && hora <= 23;
+}
+
+function obterLocalizacao() {
+    if (!navigator.geolocation) {
+        mensagemErro.textContent = "Geolocalização não é suportada pelo seu navegador.";
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(sucesso, erro);
+}
+
+function sucesso(pos) {
+    const distancia = calcularDistancia(pos.coords.latitude, pos.coords.longitude, blocaoLat, blocaoLng);
+    if (distancia <= raioMax) {
+        if (validarHorario()) {
+            mensagemErro.textContent = "";
+            posicaoValida = true;
+            btnEnviar.disabled = false;
+        } else {
+            mensagemErro.textContent = "Fora do horário permitido (18h às 23:59).";
+            btnEnviar.disabled = true;
+        }
+    } else {
+        mensagemErro.textContent = "Você está fora do raio permitido de 500 metros.";
+        btnEnviar.disabled = true;
+    }
+}
+
+function erro() {
+    mensagemErro.textContent = "Não foi possível obter sua localização. Ative o GPS.";
+    btnEnviar.disabled = true;
+}
+
+document.getElementById('presencaForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    if (!posicaoValida) return;
+
+    const formData = new FormData(this);
+    fetch("https://script.google.com/macros/s/AKfycbztQ9SvqJRwqTM2Rl7ZcfCbqewvUqZlVXVFTKQWqxqoJ3dPT1xpedPEfYP7HItqJE_p/exec", {
+        method: "POST",
+        body: formData
+    }).then(r => r.text()).then(res => {
+        alert(res);
+    }).catch(err => {
+        alert("Erro ao enviar: " + err);
+    });
+});
+
+obterLocalizacao();
+</script>
+</body>
+</html>
